@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProTrade Exchange</title>
+<script src="https://s3.tradingview.com/tv.js"></script>
+
+<style>
+body{
+    margin:0;
+    font-family:'Segoe UI',sans-serif;
+    background:linear-gradient(160deg,#0f172a,#111827);
+    color:white;
+}
+
+/* HEADER */
+header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:20px 40px;
+    background:#111827;
+}
+
+.logo{
+    font-size:24px;
+    font-weight:bold;
+    color:#22d3ee;
+}
+
+.price-box{
+    font-size:18px;
+    font-weight:bold;
+    color:#10b981;
+}
+
+.balance-box{
+    background:#1e293b;
+    padding:10px 20px;
+    border-radius:12px;
+}
+
+.auth-btn{
+    padding:8px 16px;
+    border:none;
+    border-radius:10px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.login{background:#3b82f6;color:white;}
+.register{background:#10b981;color:white;}
+.logout{background:#ef4444;color:white;}
+
+/* TRADE PANEL */
+.hero{text-align:center;padding:40px 20px;}
+.trade-panel{
+    background:#1e293b;
+    padding:25px;
+    border-radius:20px;
+    max-width:400px;
+    margin:auto;
+}
+
+.trade-buttons{
+    display:flex;
+    gap:10px;
+    margin-top:15px;
+}
+
+.trade-buttons button{
+    flex:1;
+    padding:12px;
+    border:none;
+    border-radius:12px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.deposit-btc{background:#f7931a;}
+.buy-btn{background:#10b981;}
+.sell-btn{background:#ef4444;}
+
+.chart-container{
+    max-width:1000px;
+    margin:40px auto;
+}
+
+/* MODALS */
+.deposit-modal, .login-modal{
+    display:none;
+    position:fixed;
+    top:0; left:0;
+    width:100%; height:100%;
+    background:rgba(0,0,0,0.85);
+    justify-content:center;
+    align-items:center;
+    z-index:9999;
+}
+
+.deposit-card, .login-card{
+    background:#1e293b;
+    padding:30px;
+    border-radius:15px;
+    width:350px;
+    text-align:center;
+    box-shadow:0 0 25px rgba(0,255,200,0.2);
+}
+
+.deposit-address{
+    background:#0f172a;
+    padding:12px;
+    border-radius:10px;
+    font-size:12px;
+    word-break:break-all;
+    margin:15px 0;
+    border:1px solid #22c55e;
+}
+
+.highlight{
+    color:#22c55e;
+    font-weight:bold;
+}
+
+.copy-btn, .purchase-btn{
+    padding:8px 14px;
+    border:none;
+    border-radius:8px;
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.copy-btn{
+    background:#22c55e;
+    color:black;
+}
+
+.purchase-btn{
+    background:#3b82f6;
+    color:white;
+    margin-top:10px;
+    display:none;
+}
+
+.close-btn{
+    margin-top:15px;
+    color:#38bdf8;
+    cursor:pointer;
+    display:block;
+}
+
+input{
+    width:80%;
+    padding:10px;
+    margin:10px 0;
+    border-radius:8px;
+    border:none;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">ProTrade Exchange</div>
+
+    <div style="display:flex; gap:10px; align-items:center;">
+        <div class="price-box">
+            BTC Price: $<span id="btc-price">Loading...</span>
+        </div>
+
+        <div class="balance-box">
+            Balance: $<span id="balance">0</span>
+        </div>
+
+        <button class="auth-btn login" id="loginBtn" onclick="showLoginModal()">Login</button>
+        <button class="auth-btn register" id="registerBtn" onclick="showLoginModal()">Register</button>
+        <button class="auth-btn logout" id="logoutBtn" onclick="logout()" style="display:none;">Logout</button>
+    </div>
+</header>
+
+<section class="hero">
+    <h1>Trade BTC</h1>
+
+    <div class="trade-panel">
+        <div class="trade-buttons">
+            <button class="deposit-btc" onclick="openDeposit()">Deposit BTC</button>
+        </div>
+
+        <div class="trade-buttons">
+            <button class="buy-btn" onclick="requireAuth()">Buy</button>
+            <button class="sell-btn" onclick="requireAuth()">Sell</button>
+        </div>
+    </div>
+</section>
+
+<div class="chart-container">
+    <div id="tradingview_chart"></div>
+</div>
+
+<!-- DEPOSIT MODAL -->
+<div class="deposit-modal" id="depositModal">
+    <div class="deposit-card">
+        <h2>Deposit BTC</h2>
+        <p>Send BTC to the address below:</p>
+
+        <div class="deposit-address" id="depositAddress">
+            bc1qjqcm9ngrvm570x6jzxk8hyqaz94g5l3zxngkcf
+        </div>
+
+        <button class="copy-btn" onclick="copyAddress()">Copy Address</button>
+        <button class="purchase-btn" id="purchaseBtn" onclick="purchaseBTC()">Purchase BTC</button>
+
+        <span class="close-btn" onclick="closeDeposit()">Close</span>
+    </div>
+</div>
+
+<!-- LOGIN MODAL -->
+<div class="login-modal" id="loginModal">
+    <div class="login-card">
+        <h2>Secure Login</h2>
+        <input type="text" id="username" placeholder="Username" required>
+        <input type="password" id="password" placeholder="Password" required>
+        <button class="auth-btn login" onclick="login()">Login</button>
+        <span class="close-btn" onclick="closeLogin()">Close</span>
+    </div>
+</div>
+
+<script>
+let balance=0;
+
+/* LOAD DEMO BALANCE IF ANY */
+if(localStorage.getItem("balance")){
+    balance=parseFloat(localStorage.getItem("balance"));
+    document.getElementById("balance").innerText=balance.toFixed(2);
+}
+
+/* SHOW LOGGED IN STATE */
+function updateHeader(){
+    if(localStorage.getItem("loggedIn")==="true"){
+        document.getElementById("loginBtn").style.display="none";
+        document.getElementById("registerBtn").style.display="none";
+        document.getElementById("logoutBtn").style.display="inline-block";
+    }else{
+        document.getElementById("loginBtn").style.display="inline-block";
+        document.getElementById("registerBtn").style.display="inline-block";
+        document.getElementById("logoutBtn").style.display="none";
+    }
+}
+updateHeader();
+
+/* BTC PRICE */
+async function fetchBTC(){
+    try{
+        let res=await fetch("https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT");
+        let data=await res.json();
+        document.getElementById("btc-price").innerText=parseFloat(data.price).toFixed(2);
+    }catch{
+        document.getElementById("btc-price").innerText="Unavailable";
+    }
+}
+fetchBTC();
+setInterval(fetchBTC,5000);
+
+/* TRADINGVIEW */
+new TradingView.widget({
+    container_id:"tradingview_chart",
+    width:"100%",
+    height:"500",
+    symbol:"BINANCE:BTCUSDT",
+    interval:"60",
+    theme:"dark"
+});
+
+/* SHOW LOGIN MODAL */
+function showLoginModal(){document.getElementById("loginModal").style.display="flex";}
+function closeLogin(){document.getElementById("loginModal").style.display="none";}
+
+/* LOGIN FUNCTION (DEMO) */
+function login(){
+    const username=document.getElementById("username").value.trim();
+    const password=document.getElementById("password").value.trim();
+
+    if(username==="" || password===""){
+        alert("Please enter username and password!");
+        return;
+    }
+
+    localStorage.setItem("user",username);
+    localStorage.setItem("loggedIn","true");
+    alert(`Welcome, ${username}!`);
+    closeLogin();
+    updateHeader();
+}
+
+/* LOGOUT */
+function logout(){
+    localStorage.removeItem("loggedIn");
+    localStorage.removeItem("user");
+    alert("Logged out successfully");
+    updateHeader();
+}
+
+/* AUTH CHECK */
+function requireAuth(){
+    if(localStorage.getItem("loggedIn")!=="true"){
+        alert("You must login first!");
+        showLoginModal();
+        return;
+    }
+    alert("Trade Executed ");
+}
+
+/* BTC DEPOSIT FLOW */
+function openDeposit(){
+    if(localStorage.getItem("loggedIn")!=="true"){
+        alert("Login required!");
+        showLoginModal();
+        return;
+    }
+    document.getElementById("purchaseBtn").style.display="none";
+    document.getElementById("depositModal").style.display="flex";
+}
+
+function closeDeposit(){document.getElementById("depositModal").style.display="none";}
+
+function copyAddress(){
+    let text=document.getElementById("depositAddress").innerText;
+    navigator.clipboard.writeText(text);
+    alert("Address Copied!");
+    document.getElementById("purchaseBtn").style.display="inline-block";
+}
+
+/* PURCHASE BTC WITH DELAYED BALANCE UPDATE */
+function purchaseBTC(){
+    const demoAmount=100; // demo USD value
+
+    // Show alert that purchase is pending
+    alert(" BTC purchase started! Your balance will update after purchase.");
+
+    // Schedule balance update in 1 hour (3600000 ms)
+    setTimeout(() => {
+        balance += demoAmount;
+        localStorage.setItem("balance", balance);
+        document.getElementById("balance").innerText = balance.toFixed(2);
+        alert(` BTC purchase started! $${demoAmount} added to your balance.`);
+    }, 3600000); // 1 hour in ms
+
+    // For testing, you can use a shorter time, e.g. 10 seconds:
+    // setTimeout(() => { /* update balance */ }, 10000);
+
+    window.open("https://exchange.mercuryo.io/", "_blank");
+}
+</script>
+
+</body>
+</html>
